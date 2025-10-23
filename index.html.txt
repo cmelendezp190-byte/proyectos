@@ -1,0 +1,559 @@
+import React, { useState, useEffect } from 'react';
+import { User, Clock, Sun, Moon, CheckSquare, Square, Settings, LogOut, Users, Plus, Trash2, ChevronDown, ChevronUp, FileSpreadsheet, ExternalLink, Edit, Save, X } from 'lucide-react';
+
+export default function WorkShiftManager() {
+  const [currentUser, setCurrentUser] = useState(null);
+  const [users, setUsers] = useState([
+    { id: 1, username: 'admin', password: 'admin123', role: 'admin', name: 'Administrador' },
+    { id: 2, username: 'operador1', password: '1234', role: 'operator', name: 'Juan Pérez' }
+  ]);
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
+  const [selectedShift, setSelectedShift] = useState(null);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [newUser, setNewUser] = useState({ username: '', password: '', name: '' });
+  const [expandedTask, setExpandedTask] = useState(null);
+  const [editingLink, setEditingLink] = useState(null);
+  const [linkInput, setLinkInput] = useState('');
+
+  const dayShiftTasks = [
+    { id: 'd1', time: '7:00 AM', task: 'CHECK LIST DE MOBILIARIO (1er dia de jornada)', color: 'bg-gray-100' },
+    { id: 'd2', time: '7:00 AM', task: 'CMSA - CONFIRMAS SUPERS', color: 'bg-yellow-100' },
+    { id: 'd3', time: '7:00 AM', task: 'REPORTE MOVIL BUS SEMANAL (VIERNES)', color: 'bg-blue-100' },
+    { id: 'd4', time: '7:30 AM', task: 'MOVIL BUS - STATUS OPERATIVIDAD - CRONOGRAMA - esal', color: 'bg-green-100' },
+    { id: 'd5', time: '8:00 AM', task: 'OAS - EVALUACION CONTINUIDAD DE EVENTOS (T. Noche)', color: 'bg-gray-100' },
+    { id: 'd6', time: '8:30 AM', task: 'CORREO - STATUS OPERATIVIDAD - whatsapp de equipos (whats)', color: 'bg-orange-100' },
+    { id: 'd7', time: '8:40 AM', task: 'TOROMOCHO - Operatividad de equipo (whats)', color: 'bg-gray-100' },
+    { id: 'd8', time: '9:00 AM', task: 'GRUPO NORANDES - STATUS OPERATIVIDAD', color: 'bg-gray-100' },
+    { id: 'd9', time: '6:40 PM', task: 'CAPTURA DASHBOARD TOROMOCHO y MOVIL BUS (Turno Tarde)', color: 'bg-gray-100' },
+    { id: 'd10', time: '7:00 PM', task: 'OAS - EVALUACION CONTINUIDAD DE EVENTOS (T.Día)', color: 'bg-gray-100' },
+    { id: 'd11', time: '7:05 PM', task: 'CMSA - CONFIRMAR SUPERS Y CONFIRM...', color: 'bg-yellow-100' }
+  ];
+
+  const nightShiftTasks = [
+    { id: 'n1', time: '8:00 PM', task: 'CORREO - STATUS OPERATIVIDAD - whatsapp de equipos (whats)', color: 'bg-orange-100' },
+    { id: 'n2', time: '9:00 PM', task: 'MOVIL BUS - STATUS OPERATIVIDAD - CRONOGRAMA - esal', color: 'bg-green-100' },
+    { id: 'n3', time: '9:00 PM', task: 'GRUPO NORANDES - STATUS CONTINUIDAD', color: 'bg-gray-100' },
+    { id: 'n4', time: '9:00 PM', task: 'TOROMOCHO - Operatividad de equipos (whats)', color: 'bg-gray-100' },
+    { id: 'n5', time: '1:00 AM', task: 'CHARLA DE 5 MINUTOS (lunes, miércoles y viernes)', color: 'bg-gray-100' },
+    { id: 'n6', time: '2:00 AM', task: 'REGISTRO DE CONTROL DE DESCANSO', color: 'bg-gray-100' },
+    { id: 'n7', time: '6:00 AM', task: 'CORREO - MB STATUS OPERATIVIDAD - CRONOGRAMA - esal', color: 'bg-green-100' },
+    { id: 'n8', time: '6:00 AM', task: 'CORREO - GRUPO NORANDES - STATUS OPERATIVIDAD - esal', color: 'bg-green-100' },
+    { id: 'n9', time: '6:40 AM', task: 'CAPTURA DASHBOARD TOROMOCHO y MOVIL BUS (Turno Noche)', color: 'bg-gray-100' },
+    { id: 'n10', time: '6:50 AM', task: 'OAS - ENVIAR OFERTA DE Y BITACORA DE EVENTOS', color: 'bg-gray-100' }
+  ];
+
+  const [completedTasks, setCompletedTasks] = useState({});
+  const [taskLinks, setTaskLinks] = useState({});
+
+  useEffect(() => {
+    const savedUser = localStorage.getItem('currentUser');
+    const savedUsers = localStorage.getItem('users');
+    const savedCompleted = localStorage.getItem('completedTasks');
+    const savedLinks = localStorage.getItem('taskLinks');
+    
+    if (savedUser) setCurrentUser(JSON.parse(savedUser));
+    if (savedUsers) setUsers(JSON.parse(savedUsers));
+    if (savedCompleted) setCompletedTasks(JSON.parse(savedCompleted));
+    if (savedLinks) setTaskLinks(JSON.parse(savedLinks));
+  }, []);
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    const user = users.find(u => u.username === loginForm.username && u.password === loginForm.password);
+    if (user) {
+      setCurrentUser(user);
+      localStorage.setItem('currentUser', JSON.stringify(user));
+      setLoginForm({ username: '', password: '' });
+    } else {
+      alert('Usuario o contraseña incorrectos');
+    }
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setSelectedShift(null);
+    setExpandedTask(null);
+    localStorage.removeItem('currentUser');
+  };
+
+  const toggleTask = (taskId, e) => {
+    if (e.target.closest('.submenu-area')) return;
+    const newCompleted = { ...completedTasks, [taskId]: !completedTasks[taskId] };
+    setCompletedTasks(newCompleted);
+    localStorage.setItem('completedTasks', JSON.stringify(newCompleted));
+  };
+
+  const toggleExpand = (taskId, e) => {
+    e.stopPropagation();
+    setExpandedTask(expandedTask === taskId ? null : taskId);
+  };
+
+  const startEditingLink = (taskId, e) => {
+    e.stopPropagation();
+    setEditingLink(taskId);
+    setLinkInput(taskLinks[taskId] || '');
+  };
+
+  const saveLink = (taskId, e) => {
+    e.stopPropagation();
+    const newLinks = { ...taskLinks, [taskId]: linkInput };
+    setTaskLinks(newLinks);
+    localStorage.setItem('taskLinks', JSON.stringify(newLinks));
+    setEditingLink(null);
+    setLinkInput('');
+  };
+
+  const cancelEdit = (e) => {
+    e.stopPropagation();
+    setEditingLink(null);
+    setLinkInput('');
+  };
+
+  const deleteLink = (taskId, e) => {
+    e.stopPropagation();
+    const newLinks = { ...taskLinks };
+    delete newLinks[taskId];
+    setTaskLinks(newLinks);
+    localStorage.setItem('taskLinks', JSON.stringify(newLinks));
+  };
+
+  const addUser = () => {
+    if (!newUser.username || !newUser.password || !newUser.name) {
+      alert('Por favor completa todos los campos');
+      return;
+    }
+    const newUserObj = {
+      id: Date.now(),
+      username: newUser.username,
+      password: newUser.password,
+      name: newUser.name,
+      role: 'operator'
+    };
+    const updatedUsers = [...users, newUserObj];
+    setUsers(updatedUsers);
+    localStorage.setItem('users', JSON.stringify(updatedUsers));
+    setNewUser({ username: '', password: '', name: '' });
+  };
+
+  const deleteUser = (userId) => {
+    if (userId === 1) {
+      alert('No se puede eliminar el administrador principal');
+      return;
+    }
+    const updatedUsers = users.filter(u => u.id !== userId);
+    setUsers(updatedUsers);
+    localStorage.setItem('users', JSON.stringify(updatedUsers));
+  };
+
+  const getCurrentShift = () => {
+    const hour = new Date().getHours();
+    return hour >= 7 && hour < 20 ? 'day' : 'night';
+  };
+
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-900 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+          <div className="text-center mb-8">
+            <div className="bg-blue-600 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+              <User className="w-10 h-10 text-white" />
+            </div>
+            <h1 className="text-3xl font-bold text-gray-800">Sistema de Jornadas</h1>
+            <p className="text-gray-600 mt-2">Gestión de turnos laborales</p>
+          </div>
+          
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Usuario</label>
+              <input
+                type="text"
+                value={loginForm.username}
+                onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+                onKeyPress={(e) => e.key === 'Enter' && handleLogin(e)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Ingresa tu usuario"
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Contraseña</label>
+              <input
+                type="password"
+                value={loginForm.password}
+                onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                onKeyPress={(e) => e.key === 'Enter' && handleLogin(e)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Ingresa tu contraseña"
+              />
+            </div>
+            
+            <button
+              onClick={handleLogin}
+              className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+            >
+              Iniciar Sesión
+            </button>
+          </div>
+          
+          <div className="mt-6 text-center text-sm text-gray-500">
+            <p>Usuario demo: admin / admin123</p>
+            <p>Operador: operador1 / 1234</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (showAdmin && currentUser.role === 'admin') {
+    return (
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3">
+                <Settings className="w-8 h-8 text-blue-600" />
+                <div>
+                  <h1 className="text-2xl font-bold text-gray-800">Panel de Administración</h1>
+                  <p className="text-sm text-gray-600">{currentUser.name}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowAdmin(false)}
+                className="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 transition-colors"
+              >
+                Volver
+              </button>
+            </div>
+
+            <div className="bg-blue-50 rounded-lg p-6 mb-6">
+              <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <Plus className="w-5 h-5" />
+                Agregar Nuevo Usuario
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <input
+                  type="text"
+                  placeholder="Usuario"
+                  value={newUser.username}
+                  onChange={(e) => setNewUser({ ...newUser, username: e.target.value })}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                />
+                <input
+                  type="password"
+                  placeholder="Contraseña"
+                  value={newUser.password}
+                  onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                />
+                <input
+                  type="text"
+                  placeholder="Nombre completo"
+                  value={newUser.name}
+                  onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <button
+                onClick={addUser}
+                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                Agregar Usuario
+              </button>
+            </div>
+
+            <div>
+              <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <Users className="w-5 h-5" />
+                Usuarios Registrados
+              </h2>
+              <div className="space-y-2">
+                {users.map(user => (
+                  <div key={user.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                    <div>
+                      <p className="font-semibold text-gray-800">{user.name}</p>
+                      <p className="text-sm text-gray-600">Usuario: {user.username}</p>
+                      <p className="text-xs text-gray-500">{user.role === 'admin' ? 'Administrador' : 'Operador'}</p>
+                    </div>
+                    {user.id !== 1 && (
+                      <button
+                        onClick={() => deleteUser(user.id)}
+                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!selectedShift) {
+    const currentShift = getCurrentShift();
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl font-bold text-gray-800">Bienvenido, {currentUser.name}</h1>
+                <p className="text-gray-600">Selecciona tu turno de trabajo</p>
+              </div>
+              <div className="flex gap-2">
+                {currentUser.role === 'admin' && (
+                  <button
+                    onClick={() => setShowAdmin(true)}
+                    className="p-3 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 transition-colors"
+                  >
+                    <Settings className="w-5 h-5" />
+                  </button>
+                )}
+                <button
+                  onClick={handleLogout}
+                  className="p-3 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors"
+                >
+                  <LogOut className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            <div
+              onClick={() => setSelectedShift('day')}
+              className={`bg-gradient-to-br from-yellow-400 to-orange-500 rounded-2xl shadow-xl p-8 cursor-pointer transform hover:scale-105 transition-all ${
+                currentShift === 'day' ? 'ring-4 ring-yellow-300' : ''
+              }`}
+            >
+              <div className="text-center text-white">
+                <Sun className="w-20 h-20 mx-auto mb-4" />
+                <h2 className="text-3xl font-bold mb-2">Turno Día</h2>
+                <p className="text-xl mb-4">7:00 AM - 8:00 PM</p>
+                <div className="bg-white bg-opacity-20 rounded-lg p-3 backdrop-blur">
+                  <p className="text-sm">{dayShiftTasks.length} tareas programadas</p>
+                </div>
+                {currentShift === 'day' && (
+                  <div className="mt-4 bg-white text-yellow-600 px-4 py-2 rounded-full text-sm font-semibold">
+                    Turno Actual
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div
+              onClick={() => setSelectedShift('night')}
+              className={`bg-gradient-to-br from-indigo-600 to-purple-700 rounded-2xl shadow-xl p-8 cursor-pointer transform hover:scale-105 transition-all ${
+                currentShift === 'night' ? 'ring-4 ring-indigo-300' : ''
+              }`}
+            >
+              <div className="text-center text-white">
+                <Moon className="w-20 h-20 mx-auto mb-4" />
+                <h2 className="text-3xl font-bold mb-2">Turno Noche</h2>
+                <p className="text-xl mb-4">8:00 PM - 7:00 AM</p>
+                <div className="bg-white bg-opacity-20 rounded-lg p-3 backdrop-blur">
+                  <p className="text-sm">{nightShiftTasks.length} tareas programadas</p>
+                </div>
+                {currentShift === 'night' && (
+                  <div className="mt-4 bg-white text-indigo-600 px-4 py-2 rounded-full text-sm font-semibold">
+                    Turno Actual
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const tasks = selectedShift === 'day' ? dayShiftTasks : nightShiftTasks;
+  const completedCount = tasks.filter(t => completedTasks[t.id]).length;
+  const progress = Math.round((completedCount / tasks.length) * 100);
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4 pb-20">
+      <div className="max-w-4xl mx-auto">
+        <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              {selectedShift === 'day' ? (
+                <Sun className="w-8 h-8 text-orange-500" />
+              ) : (
+                <Moon className="w-8 h-8 text-indigo-600" />
+              )}
+              <div>
+                <h1 className="text-2xl font-bold text-gray-800">
+                  {selectedShift === 'day' ? 'Turno Día' : 'Turno Noche'}
+                </h1>
+                <p className="text-gray-600">{currentUser.name}</p>
+              </div>
+            </div>
+            <button
+              onClick={() => setSelectedShift(null)}
+              className="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 transition-colors text-sm"
+            >
+              Cambiar Turno
+            </button>
+          </div>
+
+          <div className="mt-4">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-sm font-medium text-gray-700">Progreso</span>
+              <span className="text-sm font-bold text-blue-600">
+                {completedCount}/{tasks.length} ({progress}%)
+              </span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-3">
+              <div
+                className={`h-3 rounded-full transition-all duration-300 ${
+                  selectedShift === 'day' ? 'bg-gradient-to-r from-yellow-400 to-orange-500' : 'bg-gradient-to-r from-indigo-500 to-purple-600'
+                }`}
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          {tasks.map((task) => {
+            const isCompleted = completedTasks[task.id];
+            const isExpanded = expandedTask === task.id;
+            const hasLink = taskLinks[task.id];
+
+            return (
+              <div key={task.id} className="bg-white rounded-lg shadow-sm">
+                <div
+                  onClick={(e) => toggleTask(task.id, e)}
+                  className={`${task.color} rounded-lg p-4 cursor-pointer transition-all hover:shadow-md border-2 ${
+                    isCompleted ? 'border-green-400 opacity-75' : 'border-transparent'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`flex-shrink-0 mt-1 ${isCompleted ? 'text-green-600' : 'text-gray-400'}`}>
+                      {isCompleted ? <CheckSquare className="w-6 h-6" /> : <Square className="w-6 h-6" />}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Clock className="w-4 h-4 text-gray-600" />
+                        <span className="font-bold text-gray-700">{task.time}</span>
+                      </div>
+                      <p className={`text-gray-800 ${isCompleted ? 'line-through' : ''}`}>
+                        {task.task}
+                      </p>
+                    </div>
+                    <div className="submenu-area flex gap-2">
+                      {hasLink && (
+                        <div className="flex items-center gap-1 bg-green-100 text-green-700 px-2 py-1 rounded text-xs">
+                          <FileSpreadsheet className="w-3 h-3" />
+                          <span>Excel</span>
+                        </div>
+                      )}
+                      <button
+                        onClick={(e) => toggleExpand(task.id, e)}
+                        className="p-1 hover:bg-gray-200 rounded transition-colors"
+                      >
+                        {isExpanded ? <ChevronUp className="w-5 h-5 text-gray-600" /> : <ChevronDown className="w-5 h-5 text-gray-600" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {isExpanded && (
+                  <div className="submenu-area bg-gray-50 border-l-4 border-blue-500 p-4 mx-4 mb-2 rounded-b-lg">
+                    <div className="flex items-center gap-2 mb-3">
+                      <FileSpreadsheet className="w-5 h-5 text-blue-600" />
+                      <h3 className="font-semibold text-gray-800">Archivo Excel de Google Drive</h3>
+                    </div>
+
+                    {editingLink === task.id ? (
+                      <div className="space-y-3">
+                        <input
+                          type="text"
+                          value={linkInput}
+                          onChange={(e) => setLinkInput(e.target.value)}
+                          placeholder="https://drive.google.com/file/d/..."
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            onClick={(e) => saveLink(task.id, e)}
+                            className="flex items-center gap-1 px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm"
+                          >
+                            <Save className="w-4 h-4" />
+                            Guardar
+                          </button>
+                          <button
+                            onClick={cancelEdit}
+                            className="flex items-center gap-1 px-3 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition-colors text-sm"
+                          >
+                            <X className="w-4 h-4" />
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    ) : hasLink ? (
+                      <div className="space-y-3">
+                        <a
+                          href={taskLinks[task.id]}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-2 p-3 bg-white border border-gray-200 rounded-lg hover:bg-blue-50 hover:border-blue-300 transition-colors"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <ExternalLink className="w-4 h-4 text-blue-600" />
+                          <span className="text-blue-600 text-sm truncate flex-1">{taskLinks[task.id]}</span>
+                        </a>
+                        {currentUser.role === 'admin' && (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={(e) => startEditingLink(task.id, e)}
+                              className="flex items-center gap-1 px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors text-sm"
+                            >
+                              <Edit className="w-4 h-4" />
+                              Editar
+                            </button>
+                            <button
+                              onClick={(e) => deleteLink(task.id, e)}
+                              className="flex items-center gap-1 px-3 py-1.5 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors text-sm"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                              Eliminar
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : currentUser.role === 'admin' ? (
+                      <button
+                        onClick={(e) => startEditingLink(task.id, e)}
+                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Agregar enlace de Excel
+                      </button>
+                    ) : (
+                      <p className="text-gray-500 text-sm italic">No hay archivo disponible para esta tarea</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-6 bg-blue-50 rounded-lg p-4 text-center">
+          <p className="text-sm text-gray-600">
+            Haz clic en las tareas para marcarlas como completadas
+          </p>
+          <p className="text-xs text-gray-500 mt-1">
+            Turno Día: 7:00 AM - 8:00 PM | Turno Noche: 8:00 PM - 7:00 AM
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
